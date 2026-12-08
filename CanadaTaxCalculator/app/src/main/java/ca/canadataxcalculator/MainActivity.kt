@@ -1,0 +1,232 @@
+package ca.canadataxcalculator
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Locale
+
+private val cream = Color(0xFFF4F0EA)
+private val panelTop = Color(0xE62B3D56)
+private val panelBottom = Color(0xE61D293D)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { CanadaTaxApp() }
+    }
+}
+
+@Composable
+fun CanadaTaxApp() {
+    var selected by remember { mutableStateOf(regions.first { it.code == "BC" }) }
+    var priceText by remember { mutableStateOf("") }
+    var tipText by remember { mutableStateOf("0") }
+    var saleText by remember { mutableStateOf("0") }
+    var gstEnabled by remember { mutableStateOf(true) }
+    var provincialEnabled by remember { mutableStateOf(true) }
+    var showRegionMenu by remember { mutableStateOf(false) }
+    var showInfo by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+
+    val price = priceText.replace(",", ".").toDoubleOrNull() ?: 0.0
+    val tip = tipText.replace(",", ".").toDoubleOrNull() ?: 0.0
+    val sale = saleText.replace(",", ".").toDoubleOrNull() ?: 0.0
+    val result = calculate(price, selected, gstEnabled, provincialEnabled, tip, sale)
+    val currency = { v: Double -> "$" + String.format(Locale.CANADA, "%,.2f", v) }
+    val taxRows = when (selected.taxSystem) {
+        TaxSystem.GST_ONLY -> listOf("GST" to result.gst)
+        TaxSystem.GST_PST -> listOf("GST" to result.gst, selected.pstName to result.provincial)
+        TaxSystem.HST -> listOf("HST" to result.hst)
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF8DB9E8), Color(0xFF506D8A), Color(0xFF152C43)))
+        )
+    ) {
+        // The gradient intentionally keeps the original scenic-wallpaper feel.
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.height(8.dp))
+            Text("Canada Tax Calculator", color = Color.White, fontSize = 28.sp,
+                fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(14.dp))
+
+            Box {
+                Surface(
+                    onClick = { showRegionMenu = true },
+                    color = Color.Transparent,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(12.dp))
+                ) {
+                    Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(selected.name, color = Color.White, fontSize = 20.sp)
+                        Text("  ▾", color = Color.White, fontSize = 18.sp)
+                    }
+                }
+                DropdownMenu(expanded = showRegionMenu, onDismissRequest = { showRegionMenu = false }) {
+                    regions.forEach { region ->
+                        DropdownMenuItem(
+                            text = { Text(region.name) },
+                            onClick = {
+                                selected = region
+                                gstEnabled = true
+                                provincialEnabled = true
+                                showRegionMenu = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Brush.verticalGradient(listOf(panelTop, panelBottom)))
+                    .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(22.dp))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                Text("PRICE", color = Color.White.copy(alpha = .7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = priceText, onValueChange = { priceText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(12) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    placeholder = { Text("0.00", color = Color.White.copy(alpha = .55f)) },
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 28.sp, textAlign = TextAlign.End),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .25f),
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .75f),
+                        unfocusedContainerColor = Color.Black.copy(alpha = .75f)
+                    )
+                )
+
+                if (selected.taxSystem == TaxSystem.HST) {
+                    TaxToggleRow("HST (${fmtRate(selected.hst)}%)", currency(result.hst), gstEnabled) { gstEnabled = it }
+                } else {
+                    TaxToggleRow("GST (${fmtRate(selected.gst)}%)", currency(result.gst), gstEnabled) { gstEnabled = it }
+                    if (selected.taxSystem == TaxSystem.GST_PST) {
+                        TaxToggleRow("${selected.pstName} (${fmtRate(selected.pst)}%)", currency(result.provincial), provincialEnabled) {
+                            provincialEnabled = it
+                        }
+                    }
+                }
+
+                PercentageRow("Tip", tipText, { tipText = it }, currency(result.tip))
+                PercentageRow("Sale", saleText, { saleText = it }, "-${currency(result.discount)}")
+                HorizontalDivider(color = Color.White.copy(alpha = .25f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Total:", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light)
+                    Text(currency(result.total), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium)
+                }
+                Text("Subtotal ${currency(result.taxableSubtotal)}  •  Tax ${currency(result.totalTax)}  •  Tip ${currency(result.tip)}",
+                    color = Color.White.copy(alpha = .72f), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    IconAction(Icons.Default.ContentCopy, "Copy total") {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(
+                            "${selected.name} total: ${currency(result.total)}"
+                        ))
+                    }
+                    IconAction(Icons.Default.Share, "Share calculation") {
+                        val lines = buildString {
+                            appendLine("Canada Tax Calculator — ${selected.name}")
+                            appendLine("Price: ${currency(result.originalPrice)}")
+                            appendLine("Discount: -${currency(result.discount)} (${sale.coerceIn(0.0,100.0)}%)")
+                            taxRows.forEach { appendLine("${it.first}: ${currency(it.second)}") }
+                            appendLine("Tip: ${currency(result.tip)} (${tip.coerceAtLeast(0.0)}%)")
+                            appendLine("Total: ${currency(result.total)}")
+                        }
+                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, lines)
+                        }, "Share calculation"))
+                    }
+                    IconAction(Icons.Default.Info, "About tax rates") { showInfo = true }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("General taxable-purchase estimate • CAD", color = Color.White.copy(alpha = .85f), fontSize = 12.sp)
+            Spacer(Modifier.height(18.dp))
+        }
+    }
+
+    if (showInfo) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text("About these tax rates") },
+            text = { Text("Rates are general consumer defaults for the selected province or territory. Actual tax can depend on the item or service, exemptions, buyer status, delivery destination and place-of-supply rules. The calculator is an estimate, not tax or legal advice. Tip is calculated on the discounted pre-tax subtotal.") },
+            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("OK") } }
+        )
+    }
+}
+
+@Composable
+private fun TaxToggleRow(label: String, amount: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = checked, onCheckedChange = onChecked,
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFFC83D35)))
+        Text(label, color = Color.White, fontSize = 18.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
+        Text(amount, color = Color.White, fontSize = 18.sp)
+    }
+}
+
+@Composable
+private fun PercentageRow(label: String, value: String, onValue: (String) -> Unit, amount: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White, fontSize = 18.sp, modifier = Modifier.weight(1f))
+        OutlinedTextField(
+            value = value, onValueChange = { onValue(it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6)) },
+            modifier = Modifier.width(82.dp), singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .25f),
+                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .45f),
+                unfocusedContainerColor = Color.Black.copy(alpha = .45f)
+            )
+        )
+        Text("%", color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 5.dp))
+        Text(amount, color = Color.White, fontSize = 16.sp, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 75.dp))
+    }
+}
+
+@Composable
+private fun IconAction(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(29.dp))
+    }
+}
