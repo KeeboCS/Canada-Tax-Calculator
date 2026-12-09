@@ -11,6 +11,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -64,16 +66,14 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun CanadaTaxApp() {
-    var selected by remember { mutableStateOf(regions.first { it.code == "BC" }) }
+    val initialPage = (Int.MAX_VALUE / 2 / regions.size) * regions.size + regions.indexOfFirst { it.code == "BC" }
+    val pagerState = rememberPagerState(initialPage = initialPage) { Int.MAX_VALUE }
     var priceText by remember { mutableStateOf("") }
     var tipText by remember { mutableStateOf("0") }
     var saleText by remember { mutableStateOf("0") }
     var gstEnabled by remember { mutableStateOf(true) }
     var provincialEnabled by remember { mutableStateOf(true) }
-    var direction by remember { mutableStateOf(1) }
-    val moveRegion: (Int) -> Unit = { step ->
-        direction = step
-        selected = regions[(regions.indexOf(selected) + step + regions.size) % regions.size]
+    LaunchedEffect(pagerState.settledPage) {
         gstEnabled = true
         provincialEnabled = true
     }
@@ -84,24 +84,11 @@ fun CanadaTaxApp() {
     val price = priceText.replace(",", ".").toDoubleOrNull() ?: 0.0
     val tip = tipText.replace(",", ".").toDoubleOrNull() ?: 0.0
     val sale = saleText.replace(",", ".").toDoubleOrNull() ?: 0.0
-    Box(
-        modifier = Modifier.fillMaxSize().pointerInput(selected) {
-            var distance = 0f
-            detectHorizontalDragGestures(onDragStart = { distance = 0f }, onDragEnd = {
-                if (distance < -60.dp.toPx()) moveRegion(1)
-                else if (distance > 60.dp.toPx()) moveRegion(-1)
-            }) { change, amount -> change.consume(); distance += amount }
-        }
-    ) {
-        AnimatedContent(
-            targetState = selected,
-            modifier = Modifier.fillMaxSize(),
-            transitionSpec = {
-                slideInHorizontally(animationSpec = androidx.compose.animation.core.tween(350)) { it * direction } togetherWith
-                    slideOutHorizontally(animationSpec = androidx.compose.animation.core.tween(350)) { -it * direction }
-            },
-            label = "provincePage"
-        ) { pageRegion ->
+    HorizontalPager(
+        state = pagerState,
+        modifier = Modifier.fillMaxSize()
+    ) { page ->
+            val pageRegion = regions[page % regions.size]
             val result = calculate(price, pageRegion, gstEnabled, provincialEnabled, tip, sale)
             val currency = { v: Double -> "$" + String.format(Locale.CANADA, "%,.2f", v) }
             val taxRows = when (pageRegion.taxSystem) {
@@ -141,7 +128,7 @@ fun CanadaTaxApp() {
         ) {
             Spacer(Modifier.height(8.dp))
             Text("Canada", color = Color.White, fontSize = 18.sp)
-            Text(pageRegion.name, color = Color.White, fontSize = 26.sp, textAlign = TextAlign.Center)
+            Text(pageRegion.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text("Swipe left or right", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
 
             Spacer(Modifier.height(18.dp))
@@ -216,7 +203,6 @@ fun CanadaTaxApp() {
             Spacer(Modifier.height(18.dp))
         }
             }
-        }
     }
 
     if (showInfo) {
