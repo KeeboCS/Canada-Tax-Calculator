@@ -1,0 +1,7 @@
+Calculate everyday purchases using general sales tax rates for all 13 Canadian provinces and territories.
+
+Enter a price, apply a discount, adjust applicable taxes and add an optional tip. View the total and tax breakdown, then copy or share the calculation.
+
+Works offline, without an account. Free and open source under the MIT license.
+
+Results are estimates; special tax rules and exemptions may apply.
