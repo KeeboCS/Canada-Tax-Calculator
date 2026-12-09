@@ -14,6 +14,15 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.Image
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
@@ -66,8 +75,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun CanadaTaxApp() {
-    val initialPage = (Int.MAX_VALUE / 2 / regions.size) * regions.size + regions.indexOfFirst { it.code == "BC" }
-    val pagerState = rememberPagerState(initialPage = initialPage) { Int.MAX_VALUE }
+    val geographicRegions = remember {
+        listOf("BC", "AB", "SK", "MB", "ON", "QC", "NL", "NS", "NB", "PE", "YT", "NT", "NU").map { code -> regions.first { it.code == code } }
+    }
+    val pagerState = rememberPagerState(initialPage = 0) { geographicRegions.size }
     var priceText by remember { mutableStateOf("") }
     var tipText by remember { mutableStateOf("0") }
     var saleText by remember { mutableStateOf("0") }
@@ -84,11 +95,47 @@ fun CanadaTaxApp() {
     val price = priceText.replace(",", ".").toDoubleOrNull() ?: 0.0
     val tip = tipText.replace(",", ".").toDoubleOrNull() ?: 0.0
     val sale = saleText.replace(",", ".").toDoubleOrNull() ?: 0.0
+    var edgePull by remember { mutableFloatStateOf(0f) }
+    val maxPull = with(LocalDensity.current) { 72.dp.toPx() }
+    val springOffset by animateFloatAsState(
+        targetValue = edgePull,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = 650f),
+        label = "edgeSpring"
+    )
+    val edgeConnection = remember(pagerState, maxPull) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || edgePull == 0f || available.x * edgePull >= 0f) return Offset.Zero
+                val x = if (kotlin.math.abs(available.x) > kotlin.math.abs(edgePull) / 0.35f) -edgePull / 0.35f else available.x
+                edgePull += x * 0.35f
+                if (kotlin.math.abs(edgePull) < 0.5f) edgePull = 0f
+                return Offset(x, 0f)
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+                val x = available.x
+                if ((x > 0f && !pagerState.canScrollBackward) || (x < 0f && !pagerState.canScrollForward)) {
+                    edgePull = (edgePull + x * 0.35f * (1f - kotlin.math.abs(edgePull) / maxPull)).coerceIn(-maxPull, maxPull)
+                    return Offset(x, 0f)
+                }
+                return Offset.Zero
+            }
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (edgePull == 0f) return Velocity.Zero
+                edgePull = 0f
+                return Velocity(available.x, 0f)
+            }
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                edgePull = 0f
+                return Velocity.Zero
+            }
+        }
+    }
     HorizontalPager(
         state = pagerState,
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().clipToBounds().nestedScroll(edgeConnection).graphicsLayer { translationX = springOffset }
     ) { page ->
-            val pageRegion = regions[page % regions.size]
+            val pageRegion = geographicRegions[page]
             val result = calculate(price, pageRegion, gstEnabled, provincialEnabled, tip, sale)
             val currency = { v: Double -> "$" + String.format(Locale.CANADA, "%,.2f", v) }
             val taxRows = when (pageRegion.taxSystem) {
