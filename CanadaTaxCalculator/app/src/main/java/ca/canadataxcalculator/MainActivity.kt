@@ -84,31 +84,6 @@ fun CanadaTaxApp() {
     val price = priceText.replace(",", ".").toDoubleOrNull() ?: 0.0
     val tip = tipText.replace(",", ".").toDoubleOrNull() ?: 0.0
     val sale = saleText.replace(",", ".").toDoubleOrNull() ?: 0.0
-    val result = calculate(price, selected, gstEnabled, provincialEnabled, tip, sale)
-    val currency = { v: Double -> "$" + String.format(Locale.CANADA, "%,.2f", v) }
-    val taxRows = when (selected.taxSystem) {
-        TaxSystem.GST_ONLY -> listOf("GST" to result.gst)
-        TaxSystem.GST_PST -> listOf("GST" to result.gst, selected.pstName to result.provincial)
-        TaxSystem.HST -> listOf("HST" to result.hst)
-    }
-
-    val backgroundRes = when (selected.code) {
-        "AB" -> R.drawable.background_ab
-        "BC" -> R.drawable.background_bc
-        "MB" -> R.drawable.background_mb
-        "NB" -> R.drawable.background_nb
-        "NL" -> R.drawable.background_nl
-        "NS" -> R.drawable.background_ns
-        "NT" -> R.drawable.background_nt
-        "NU" -> R.drawable.background_nu
-        "ON" -> R.drawable.background_on
-        "PE" -> R.drawable.background_pe
-        "QC" -> R.drawable.background_qc
-        "SK" -> R.drawable.background_sk
-        "YT" -> R.drawable.background_yt
-        else -> R.drawable.background_bc
-    }
-
     Box(
         modifier = Modifier.fillMaxSize().pointerInput(selected) {
             var distance = 0f
@@ -119,21 +94,46 @@ fun CanadaTaxApp() {
         }
     ) {
         AnimatedContent(
-            targetState = backgroundRes,
+            targetState = selected,
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
                 slideInHorizontally(animationSpec = androidx.compose.animation.core.tween(350)) { it * direction } togetherWith
                     slideOutHorizontally(animationSpec = androidx.compose.animation.core.tween(350)) { -it * direction }
             },
-            label = "provinceBackground"
-        ) { imageRes ->
+            label = "provincePage"
+        ) { pageRegion ->
+            val result = calculate(price, pageRegion, gstEnabled, provincialEnabled, tip, sale)
+            val currency = { v: Double -> "$" + String.format(Locale.CANADA, "%,.2f", v) }
+            val taxRows = when (pageRegion.taxSystem) {
+                TaxSystem.GST_ONLY -> listOf("GST" to result.gst)
+                TaxSystem.GST_PST -> listOf("GST" to result.gst, pageRegion.pstName to result.provincial)
+                TaxSystem.HST -> listOf("HST" to result.hst)
+            }
+
+            val backgroundRes = when (pageRegion.code) {
+                "AB" -> R.drawable.background_ab
+                "BC" -> R.drawable.background_bc
+                "MB" -> R.drawable.background_mb
+                "NB" -> R.drawable.background_nb
+                "NL" -> R.drawable.background_nl
+                "NS" -> R.drawable.background_ns
+                "NT" -> R.drawable.background_nt
+                "NU" -> R.drawable.background_nu
+                "ON" -> R.drawable.background_on
+                "PE" -> R.drawable.background_pe
+                "QC" -> R.drawable.background_qc
+                "SK" -> R.drawable.background_sk
+                "YT" -> R.drawable.background_yt
+                else -> R.drawable.background_bc
+            }
+
+            Box(Modifier.fillMaxSize()) {
             Image(
-                painter = painterResource(id = imageRes),
+                painter = painterResource(id = backgroundRes),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-        }
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.12f)))
         Column(
             modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 26.dp),
@@ -141,11 +141,7 @@ fun CanadaTaxApp() {
         ) {
             Spacer(Modifier.height(8.dp))
             Text("Canada", color = Color.White, fontSize = 18.sp)
-            AnimatedContent(targetState = selected.name, transitionSpec = {
-                slideInHorizontally { it * direction } togetherWith slideOutHorizontally { -it * direction }
-            }, label = "region") { name ->
-                Text(name, color = Color.White, fontSize = 26.sp, textAlign = TextAlign.Center)
-            }
+            Text(pageRegion.name, color = Color.White, fontSize = 26.sp, textAlign = TextAlign.Center)
             Text("Swipe left or right", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
 
             Spacer(Modifier.height(18.dp))
@@ -172,12 +168,12 @@ fun CanadaTaxApp() {
                     )
                 )
 
-                if (selected.taxSystem == TaxSystem.HST) {
-                    TaxToggleRow("HST (${fmtRate(selected.hst)}%)", currency(result.hst), gstEnabled) { gstEnabled = it }
+                if (pageRegion.taxSystem == TaxSystem.HST) {
+                    TaxToggleRow("HST (${fmtRate(pageRegion.hst)}%)", currency(result.hst), gstEnabled) { gstEnabled = it }
                 } else {
-                    TaxToggleRow("GST (${fmtRate(selected.gst)}%)", currency(result.gst), gstEnabled) { gstEnabled = it }
-                    if (selected.taxSystem == TaxSystem.GST_PST) {
-                        TaxToggleRow("${selected.pstName} (${fmtRate(selected.pst)}%)", currency(result.provincial), provincialEnabled) {
+                    TaxToggleRow("GST (${fmtRate(pageRegion.gst)}%)", currency(result.gst), gstEnabled) { gstEnabled = it }
+                    if (pageRegion.taxSystem == TaxSystem.GST_PST) {
+                        TaxToggleRow("${pageRegion.pstName} (${fmtRate(pageRegion.pst)}%)", currency(result.provincial), provincialEnabled) {
                             provincialEnabled = it
                         }
                     }
@@ -196,12 +192,12 @@ fun CanadaTaxApp() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     IconAction(Icons.Default.ContentCopy, "Copy total") {
                         clipboard.setText(androidx.compose.ui.text.AnnotatedString(
-                            "${selected.name} total: ${currency(result.total)}"
+                            "${pageRegion.name} total: ${currency(result.total)}"
                         ))
                     }
                     IconAction(Icons.Default.Share, "Share calculation") {
                         val lines = buildString {
-                            appendLine("Canada Tax Calculator — ${selected.name}")
+                            appendLine("Canada Tax Calculator — ${pageRegion.name}")
                             appendLine("Price: ${currency(result.originalPrice)}")
                             appendLine("Discount: -${currency(result.discount)} (${sale.coerceIn(0.0,100.0)}%)")
                             taxRows.forEach { appendLine("${it.first}: ${currency(it.second)}") }
@@ -218,6 +214,8 @@ fun CanadaTaxApp() {
             Spacer(Modifier.height(14.dp))
             Text("General taxable-purchase estimate • CAD", color = Color.White.copy(alpha = .85f), fontSize = 12.sp)
             Spacer(Modifier.height(18.dp))
+        }
+            }
         }
     }
 
