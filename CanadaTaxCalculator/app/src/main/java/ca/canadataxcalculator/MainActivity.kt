@@ -34,8 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -44,14 +47,18 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 
 private val cream = Color(0xFFF4F0EA)
-private val panelTop = Color(0xE62B3D56)
-private val panelBottom = Color(0xE61D293D)
+private val panelTop = Color(0x33000000)
+private val panelBottom = Color(0x33000000)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { CanadaTaxApp() }
+        setContent {
+            ProvideTextStyle(TextStyle(shadow = Shadow(Color.Black, Offset(1f, 2f), 4f))) {
+                CanadaTaxApp()
+            }
+        }
     }
 }
 
@@ -117,7 +124,7 @@ fun CanadaTaxApp() {
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.30f)))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.12f)))
         Column(
             modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -136,7 +143,7 @@ fun CanadaTaxApp() {
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
                     .background(Brush.verticalGradient(listOf(panelTop, panelBottom)))
-                    .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(22.dp))
+                    .border(1.dp, Color.White.copy(alpha = .85f), RoundedCornerShape(22.dp))
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
@@ -144,14 +151,14 @@ fun CanadaTaxApp() {
                 OutlinedTextField(
                     value = priceText, onValueChange = { priceText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(12) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("0.00", color = Color.White.copy(alpha = .55f)) },
-                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 28.sp, textAlign = TextAlign.End),
+                    placeholder = { Text("0.00", color = Color.White.copy(alpha = .85f)) },
+                    textStyle = androidx.compose.ui.text.TextStyle(shadow = Shadow(Color.Black, Offset(1f, 2f), 4f), color = Color.White, fontSize = 28.sp, textAlign = TextAlign.End),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .25f),
+                        focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .65f),
                         focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .75f),
-                        unfocusedContainerColor = Color.Black.copy(alpha = .75f)
+                        cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .25f),
+                        unfocusedContainerColor = Color.Black.copy(alpha = .25f)
                     )
                 )
 
@@ -168,13 +175,13 @@ fun CanadaTaxApp() {
 
                 PercentageRow("Tip", tipText, { tipText = it }, currency(result.tip))
                 PercentageRow("Sale", saleText, { saleText = it }, "-${currency(result.discount)}")
-                HorizontalDivider(color = Color.White.copy(alpha = .25f))
+                HorizontalDivider(color = Color.White.copy(alpha = .65f))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Total:", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light)
                     Text(currency(result.total), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium)
                 }
                 Text("Subtotal ${currency(result.taxableSubtotal)}  •  Tax ${currency(result.totalTax)}  •  Tip ${currency(result.tip)}",
-                    color = Color.White.copy(alpha = .72f), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    color = Color.White.copy(alpha = .95f), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     IconAction(Icons.Default.ContentCopy, "Copy total") {
@@ -231,13 +238,13 @@ private fun PercentageRow(label: String, value: String, onValue: (String) -> Uni
         OutlinedTextField(
             value = value, onValueChange = { onValue(it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6)) },
             modifier = Modifier.width(82.dp), singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center),
+            textStyle = androidx.compose.ui.text.TextStyle(shadow = Shadow(Color.Black, Offset(1f, 2f), 4f), color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .25f),
+                focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .65f),
                 focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .45f),
-                unfocusedContainerColor = Color.Black.copy(alpha = .45f)
+                cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .25f),
+                unfocusedContainerColor = Color.Black.copy(alpha = .25f)
             )
         )
         Text("%", color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 5.dp))
