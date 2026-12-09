@@ -2,6 +2,13 @@ package ca.canadataxcalculator
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -40,6 +47,7 @@ private val panelBottom = Color(0xE61D293D)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent { CanadaTaxApp() }
     }
 }
@@ -52,7 +60,13 @@ fun CanadaTaxApp() {
     var saleText by remember { mutableStateOf("0") }
     var gstEnabled by remember { mutableStateOf(true) }
     var provincialEnabled by remember { mutableStateOf(true) }
-    var showRegionMenu by remember { mutableStateOf(false) }
+    var direction by remember { mutableStateOf(1) }
+    val moveRegion: (Int) -> Unit = { step ->
+        direction = step
+        selected = regions[(regions.indexOf(selected) + step + regions.size) % regions.size]
+        gstEnabled = true
+        provincialEnabled = true
+    }
     var showInfo by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -69,46 +83,29 @@ fun CanadaTaxApp() {
     }
 
     Box(
-        modifier = Modifier.fillMaxSize().background(
+        modifier = Modifier.fillMaxSize().pointerInput(selected) {
+            var distance = 0f
+            detectHorizontalDragGestures(onDragStart = { distance = 0f }, onDragEnd = {
+                if (distance < -60.dp.toPx()) moveRegion(1)
+                else if (distance > 60.dp.toPx()) moveRegion(-1)
+            }) { change, amount -> change.consume(); distance += amount }
+        }.background(
             Brush.verticalGradient(listOf(Color(0xFF8DB9E8), Color(0xFF506D8A), Color(0xFF152C43)))
         )
     ) {
         // The gradient intentionally keeps the original scenic-wallpaper feel.
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 26.dp),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(8.dp))
-            Text("Canada Tax Calculator", color = Color.White, fontSize = 28.sp,
-                fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(14.dp))
-
-            Box {
-                Surface(
-                    onClick = { showRegionMenu = true },
-                    color = Color.Transparent,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(12.dp))
-                ) {
-                    Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(selected.name, color = Color.White, fontSize = 20.sp)
-                        Text("  ▾", color = Color.White, fontSize = 18.sp)
-                    }
-                }
-                DropdownMenu(expanded = showRegionMenu, onDismissRequest = { showRegionMenu = false }) {
-                    regions.forEach { region ->
-                        DropdownMenuItem(
-                            text = { Text(region.name) },
-                            onClick = {
-                                selected = region
-                                gstEnabled = true
-                                provincialEnabled = true
-                                showRegionMenu = false
-                            }
-                        )
-                    }
-                }
+            Text("Canada", color = Color.White, fontSize = 18.sp)
+            AnimatedContent(targetState = selected.name, transitionSpec = {
+                slideInHorizontally { it * direction } togetherWith slideOutHorizontally { -it * direction }
+            }, label = "region") { name ->
+                Text(name, color = Color.White, fontSize = 26.sp, textAlign = TextAlign.Center)
             }
+            Text("Swipe left or right", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
 
             Spacer(Modifier.height(18.dp))
             Column(
