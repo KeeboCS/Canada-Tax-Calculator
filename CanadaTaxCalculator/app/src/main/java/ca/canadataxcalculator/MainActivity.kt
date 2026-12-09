@@ -174,7 +174,6 @@ fun CanadaTaxApp() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(8.dp))
-            Text("Canada", color = Color.White, fontSize = 18.sp)
             Text(pageRegion.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text("Swipe left or right", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
 
