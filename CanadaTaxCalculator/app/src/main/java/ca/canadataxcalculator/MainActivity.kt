@@ -118,12 +118,22 @@ fun CanadaTaxApp() {
             }) { change, amount -> change.consume(); distance += amount }
         }
     ) {
-        Image(
-            painter = painterResource(id = backgroundRes),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
+        AnimatedContent(
+            targetState = backgroundRes,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                slideInHorizontally(animationSpec = androidx.compose.animation.core.tween(350)) { it * direction } togetherWith
+                    slideOutHorizontally(animationSpec = androidx.compose.animation.core.tween(350)) { -it * direction }
+            },
+            label = "provinceBackground"
+        ) { imageRes ->
+            Image(
+                painter = painterResource(id = imageRes),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.12f)))
         Column(
             modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 26.dp),
