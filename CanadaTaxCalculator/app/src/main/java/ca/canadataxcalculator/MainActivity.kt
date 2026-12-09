@@ -11,6 +11,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -82,6 +85,23 @@ fun CanadaTaxApp() {
         TaxSystem.HST -> listOf("HST" to result.hst)
     }
 
+    val backgroundRes = when (selected.code) {
+        "AB" -> R.drawable.background_ab
+        "BC" -> R.drawable.background_bc
+        "MB" -> R.drawable.background_mb
+        "NB" -> R.drawable.background_nb
+        "NL" -> R.drawable.background_nl
+        "NS" -> R.drawable.background_ns
+        "NT" -> R.drawable.background_nt
+        "NU" -> R.drawable.background_nu
+        "ON" -> R.drawable.background_on
+        "PE" -> R.drawable.background_pe
+        "QC" -> R.drawable.background_qc
+        "SK" -> R.drawable.background_sk
+        "YT" -> R.drawable.background_yt
+        else -> R.drawable.background_bc
+    }
+
     Box(
         modifier = Modifier.fillMaxSize().pointerInput(selected) {
             var distance = 0f
@@ -89,11 +109,15 @@ fun CanadaTaxApp() {
                 if (distance < -60.dp.toPx()) moveRegion(1)
                 else if (distance > 60.dp.toPx()) moveRegion(-1)
             }) { change, amount -> change.consume(); distance += amount }
-        }.background(
-            Brush.verticalGradient(listOf(Color(0xFF8DB9E8), Color(0xFF506D8A), Color(0xFF152C43)))
-        )
+        }
     ) {
-        // The gradient intentionally keeps the original scenic-wallpaper feel.
+        Image(
+            painter = painterResource(id = backgroundRes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.30f)))
         Column(
             modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally
