@@ -91,15 +91,17 @@ fun CanadaTaxApp() {
     var showInfo by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val swipePreferences = remember(context) { context.getSharedPreferences("swipe_onboarding", android.content.Context.MODE_PRIVATE) }
-    var completedSwipes by remember { mutableIntStateOf(swipePreferences.getInt("completed_swipes", 0)) }
+    var swipeDirections by remember { mutableIntStateOf(swipePreferences.getInt("swipe_directions", 0)) }
     var previousSettledPage by remember { mutableIntStateOf(pagerState.settledPage) }
     LaunchedEffect(pagerState.settledPage) {
         val page = pagerState.settledPage
         if (page != previousSettledPage) {
+            val directionBit = if (page > previousSettledPage) 1 else 2
             previousSettledPage = page
-            if (completedSwipes < 2) {
-                completedSwipes++
-                swipePreferences.edit().putInt("completed_swipes", completedSwipes).apply()
+            val updated = swipeDirections or directionBit
+            if (updated != swipeDirections) {
+                swipeDirections = updated
+                swipePreferences.edit().putInt("swipe_directions", updated).apply()
             }
         }
     }
@@ -190,7 +192,7 @@ fun CanadaTaxApp() {
             Spacer(Modifier.height(8.dp))
             Text(pageRegion.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             androidx.compose.animation.AnimatedVisibility(
-                visible = completedSwipes < 2,
+                visible = swipeDirections != 3,
                 exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
             ) {
                 Text("Swipe to change province", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
