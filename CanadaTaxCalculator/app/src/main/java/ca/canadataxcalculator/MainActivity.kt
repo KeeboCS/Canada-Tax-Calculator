@@ -90,6 +90,20 @@ fun CanadaTaxApp() {
     }
     var showInfo by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val swipePreferences = remember(context) { context.getSharedPreferences("swipe_onboarding", android.content.Context.MODE_PRIVATE) }
+    var completedSwipes by remember { mutableIntStateOf(swipePreferences.getInt("completed_swipes", 0)) }
+    var previousSettledPage by remember { mutableIntStateOf(pagerState.settledPage) }
+    LaunchedEffect(pagerState.settledPage) {
+        val page = pagerState.settledPage
+        if (page != previousSettledPage) {
+            previousSettledPage = page
+            if (completedSwipes < 2) {
+                completedSwipes++
+                swipePreferences.edit().putInt("completed_swipes", completedSwipes).apply()
+            }
+        }
+    }
+
     val clipboard = LocalClipboardManager.current
 
     val price = priceText.replace(",", ".").toDoubleOrNull() ?: 0.0
@@ -175,7 +189,12 @@ fun CanadaTaxApp() {
         ) {
             Spacer(Modifier.height(8.dp))
             Text(pageRegion.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text("Swipe left or right", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = completedSwipes < 2,
+                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
+            ) {
+                Text("Swipe to change province", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
+            }
 
             Spacer(Modifier.height(18.dp))
             Column(
