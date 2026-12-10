@@ -251,10 +251,10 @@ fun CanadaTaxApp() {
                     }
                     IconAction(Icons.Default.Share, "Share calculation") {
                         val lines = buildString {
- version-1.0.1
+ 
    
                             appendLine("Can Tax Calculator — ${selected.name}")
-main
+
                             appendLine("Price: ${currency(result.originalPrice)}")
                             appendLine("Discount: -${currency(result.discount)} (${sale.coerceIn(0.0,100.0)}%)")
                             taxRows.forEach { appendLine("${it.first}: ${currency(it.second)}") }
