@@ -2,6 +2,7 @@
     <application
         android:allowBackup="true"
         android:label="Can Tax Calculator"
+        android:icon="@drawable/ic_canada_tax"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity

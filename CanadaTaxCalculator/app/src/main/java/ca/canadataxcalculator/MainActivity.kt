@@ -2,8 +2,29 @@ package ca.canadataxcalculator
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.Image
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,8 +45,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -34,80 +58,144 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 
 private val cream = Color(0xFFF4F0EA)
-private val panelTop = Color(0xE62B3D56)
-private val panelBottom = Color(0xE61D293D)
+private val panelTop = Color(0x33000000)
+private val panelBottom = Color(0x33000000)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { CanadaTaxApp() }
+        enableEdgeToEdge()
+        setContent {
+            ProvideTextStyle(TextStyle(shadow = Shadow(Color.Black, Offset(1f, 2f), 4f))) {
+                CanadaTaxApp()
+            }
+        }
     }
 }
 
 @Composable
 fun CanadaTaxApp() {
-    var selected by remember { mutableStateOf(regions.first { it.code == "BC" }) }
+    val geographicRegions = remember {
+        listOf("BC", "AB", "SK", "MB", "ON", "QC", "NL", "NS", "NB", "PE", "YT", "NT", "NU").map { code -> regions.first { it.code == code } }
+    }
+    val pagerState = rememberPagerState(initialPage = 0) { geographicRegions.size }
     var priceText by remember { mutableStateOf("") }
     var tipText by remember { mutableStateOf("0") }
     var saleText by remember { mutableStateOf("0") }
     var gstEnabled by remember { mutableStateOf(true) }
     var provincialEnabled by remember { mutableStateOf(true) }
-    var showRegionMenu by remember { mutableStateOf(false) }
+    LaunchedEffect(pagerState.settledPage) {
+        gstEnabled = true
+        provincialEnabled = true
+    }
     var showInfo by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val swipePreferences = remember(context) { context.getSharedPreferences("swipe_onboarding", android.content.Context.MODE_PRIVATE) }
+    var swipeDirections by remember { mutableIntStateOf(swipePreferences.getInt("swipe_directions", 0)) }
+    var previousSettledPage by remember { mutableIntStateOf(pagerState.settledPage) }
+    LaunchedEffect(pagerState.settledPage) {
+        val page = pagerState.settledPage
+        if (page != previousSettledPage) {
+            val directionBit = if (page > previousSettledPage) 1 else 2
+            previousSettledPage = page
+            val updated = swipeDirections or directionBit
+            if (updated != swipeDirections) {
+                swipeDirections = updated
+                swipePreferences.edit().putInt("swipe_directions", updated).apply()
+            }
+        }
+    }
+
     val clipboard = LocalClipboardManager.current
 
     val price = priceText.replace(",", ".").toDoubleOrNull() ?: 0.0
     val tip = tipText.replace(",", ".").toDoubleOrNull() ?: 0.0
     val sale = saleText.replace(",", ".").toDoubleOrNull() ?: 0.0
-    val result = calculate(price, selected, gstEnabled, provincialEnabled, tip, sale)
-    val currency = { v: Double -> "$" + String.format(Locale.CANADA, "%,.2f", v) }
-    val taxRows = when (selected.taxSystem) {
-        TaxSystem.GST_ONLY -> listOf("GST" to result.gst)
-        TaxSystem.GST_PST -> listOf("GST" to result.gst, selected.pstName to result.provincial)
-        TaxSystem.HST -> listOf("HST" to result.hst)
+    var edgePull by remember { mutableFloatStateOf(0f) }
+    val maxPull = with(LocalDensity.current) { 72.dp.toPx() }
+    val springOffset by animateFloatAsState(
+        targetValue = edgePull,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = 650f),
+        label = "edgeSpring"
+    )
+    val edgeConnection = remember(pagerState, maxPull) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || edgePull == 0f || available.x * edgePull >= 0f) return Offset.Zero
+                val x = if (kotlin.math.abs(available.x) > kotlin.math.abs(edgePull) / 0.35f) -edgePull / 0.35f else available.x
+                edgePull += x * 0.35f
+                if (kotlin.math.abs(edgePull) < 0.5f) edgePull = 0f
+                return Offset(x, 0f)
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+                val x = available.x
+                if ((x > 0f && !pagerState.canScrollBackward) || (x < 0f && !pagerState.canScrollForward)) {
+                    edgePull = (edgePull + x * 0.35f * (1f - kotlin.math.abs(edgePull) / maxPull)).coerceIn(-maxPull, maxPull)
+                    return Offset(x, 0f)
+                }
+                return Offset.Zero
+            }
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (edgePull == 0f) return Velocity.Zero
+                edgePull = 0f
+                return Velocity(available.x, 0f)
+            }
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                edgePull = 0f
+                return Velocity.Zero
+            }
+        }
     }
+    HorizontalPager(
+        state = pagerState,
+        modifier = Modifier.fillMaxSize().clipToBounds().nestedScroll(edgeConnection).graphicsLayer { translationX = springOffset }
+    ) { page ->
+            val pageRegion = geographicRegions[page]
+            val result = calculate(price, pageRegion, gstEnabled, provincialEnabled, tip, sale)
+            val currency = { v: Double -> "$" + String.format(Locale.CANADA, "%,.2f", v) }
+            val taxRows = when (pageRegion.taxSystem) {
+                TaxSystem.GST_ONLY -> listOf("GST" to result.gst)
+                TaxSystem.GST_PST -> listOf("GST" to result.gst, pageRegion.pstName to result.provincial)
+                TaxSystem.HST -> listOf("HST" to result.hst)
+            }
 
-    Box(
-        modifier = Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF8DB9E8), Color(0xFF506D8A), Color(0xFF152C43)))
-        )
-    ) {
-        // The gradient intentionally keeps the original scenic-wallpaper feel.
+            val backgroundRes = when (pageRegion.code) {
+                "AB" -> R.drawable.background_ab
+                "BC" -> R.drawable.background_bc
+                "MB" -> R.drawable.background_mb
+                "NB" -> R.drawable.background_nb
+                "NL" -> R.drawable.background_nl
+                "NS" -> R.drawable.background_ns
+                "NT" -> R.drawable.background_nt
+                "NU" -> R.drawable.background_nu
+                "ON" -> R.drawable.background_on
+                "PE" -> R.drawable.background_pe
+                "QC" -> R.drawable.background_qc
+                "SK" -> R.drawable.background_sk
+                "YT" -> R.drawable.background_yt
+                else -> R.drawable.background_bc
+            }
+
+            Box(Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(id = backgroundRes),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.12f)))
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 26.dp),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(8.dp))
-            Text("Can Tax Calculator", color = Color.White, fontSize = 28.sp,
-                fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(14.dp))
-
-            Box {
-                Surface(
-                    onClick = { showRegionMenu = true },
-                    color = Color.Transparent,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.border(1.dp, Color.White.copy(alpha = .35f), RoundedCornerShape(12.dp))
-                ) {
-                    Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(selected.name, color = Color.White, fontSize = 20.sp)
-                        Text("  ▾", color = Color.White, fontSize = 18.sp)
-                    }
-                }
-                DropdownMenu(expanded = showRegionMenu, onDismissRequest = { showRegionMenu = false }) {
-                    regions.forEach { region ->
-                        DropdownMenuItem(
-                            text = { Text(region.name) },
-                            onClick = {
-                                selected = region
-                                gstEnabled = true
-                                provincialEnabled = true
-                                showRegionMenu = false
-                            }
-                        )
-                    }
-                }
+            Text(pageRegion.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = swipeDirections != 3,
+                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
+            ) {
+                Text("Swipe to change province", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
             }
 
             Spacer(Modifier.height(18.dp))
@@ -115,7 +203,7 @@ fun CanadaTaxApp() {
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
                     .background(Brush.verticalGradient(listOf(panelTop, panelBottom)))
-                    .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(22.dp))
+                    .border(1.dp, Color.White.copy(alpha = .85f), RoundedCornerShape(22.dp))
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
@@ -123,23 +211,23 @@ fun CanadaTaxApp() {
                 OutlinedTextField(
                     value = priceText, onValueChange = { priceText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(12) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("0.00", color = Color.White.copy(alpha = .55f)) },
-                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 28.sp, textAlign = TextAlign.End),
+                    placeholder = { Text("0.00", color = Color.White.copy(alpha = .85f)) },
+                    textStyle = androidx.compose.ui.text.TextStyle(shadow = Shadow(Color.Black, Offset(1f, 2f), 4f), color = Color.White, fontSize = 28.sp, textAlign = TextAlign.End),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .25f),
+                        focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .65f),
                         focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .75f),
-                        unfocusedContainerColor = Color.Black.copy(alpha = .75f)
+                        cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .25f),
+                        unfocusedContainerColor = Color.Black.copy(alpha = .25f)
                     )
                 )
 
-                if (selected.taxSystem == TaxSystem.HST) {
-                    TaxToggleRow("HST (${fmtRate(selected.hst)}%)", currency(result.hst), gstEnabled) { gstEnabled = it }
+                if (pageRegion.taxSystem == TaxSystem.HST) {
+                    TaxToggleRow("HST (${fmtRate(pageRegion.hst)}%)", currency(result.hst), gstEnabled) { gstEnabled = it }
                 } else {
-                    TaxToggleRow("GST (${fmtRate(selected.gst)}%)", currency(result.gst), gstEnabled) { gstEnabled = it }
-                    if (selected.taxSystem == TaxSystem.GST_PST) {
-                        TaxToggleRow("${selected.pstName} (${fmtRate(selected.pst)}%)", currency(result.provincial), provincialEnabled) {
+                    TaxToggleRow("GST (${fmtRate(pageRegion.gst)}%)", currency(result.gst), gstEnabled) { gstEnabled = it }
+                    if (pageRegion.taxSystem == TaxSystem.GST_PST) {
+                        TaxToggleRow("${pageRegion.pstName} (${fmtRate(pageRegion.pst)}%)", currency(result.provincial), provincialEnabled) {
                             provincialEnabled = it
                         }
                     }
@@ -147,23 +235,26 @@ fun CanadaTaxApp() {
 
                 PercentageRow("Tip", tipText, { tipText = it }, currency(result.tip))
                 PercentageRow("Sale", saleText, { saleText = it }, "-${currency(result.discount)}")
-                HorizontalDivider(color = Color.White.copy(alpha = .25f))
+                HorizontalDivider(color = Color.White.copy(alpha = .65f))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Total:", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light)
                     Text(currency(result.total), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium)
                 }
                 Text("Subtotal ${currency(result.taxableSubtotal)}  •  Tax ${currency(result.totalTax)}  •  Tip ${currency(result.tip)}",
-                    color = Color.White.copy(alpha = .72f), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    color = Color.White.copy(alpha = .95f), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     IconAction(Icons.Default.ContentCopy, "Copy total") {
                         clipboard.setText(androidx.compose.ui.text.AnnotatedString(
-                            "${selected.name} total: ${currency(result.total)}"
+                            "${pageRegion.name} total: ${currency(result.total)}"
                         ))
                     }
                     IconAction(Icons.Default.Share, "Share calculation") {
                         val lines = buildString {
+ version-1.0.1
+   
                             appendLine("Can Tax Calculator — ${selected.name}")
+main
                             appendLine("Price: ${currency(result.originalPrice)}")
                             appendLine("Discount: -${currency(result.discount)} (${sale.coerceIn(0.0,100.0)}%)")
                             taxRows.forEach { appendLine("${it.first}: ${currency(it.second)}") }
@@ -181,6 +272,7 @@ fun CanadaTaxApp() {
             Text("General taxable-purchase estimate • CAD", color = Color.White.copy(alpha = .85f), fontSize = 12.sp)
             Spacer(Modifier.height(18.dp))
         }
+            }
     }
 
     if (showInfo) {
@@ -210,13 +302,13 @@ private fun PercentageRow(label: String, value: String, onValue: (String) -> Uni
         OutlinedTextField(
             value = value, onValueChange = { onValue(it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6)) },
             modifier = Modifier.width(82.dp), singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center),
+            textStyle = androidx.compose.ui.text.TextStyle(shadow = Shadow(Color.Black, Offset(1f, 2f), 4f), color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .25f),
+                focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .65f),
                 focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .45f),
-                unfocusedContainerColor = Color.Black.copy(alpha = .45f)
+                cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .25f),
+                unfocusedContainerColor = Color.Black.copy(alpha = .25f)
             )
         )
         Text("%", color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 5.dp))
