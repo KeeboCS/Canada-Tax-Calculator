@@ -253,7 +253,7 @@ fun CanadaTaxApp() {
                         val lines = buildString {
  
    
-                            appendLine("Can Tax Calculator — ${selected.name}")
+                           appendLine("Can Tax Calculator — ${pageRegion.name}")
 
                             appendLine("Price: ${currency(result.originalPrice)}")
                             appendLine("Discount: -${currency(result.discount)} (${sale.coerceIn(0.0,100.0)}%)")
