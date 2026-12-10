@@ -1,0 +1,1 @@
+Initial release: Canadian sales tax calculator for all provinces and territories, with discounts, tips and tax breakdowns.

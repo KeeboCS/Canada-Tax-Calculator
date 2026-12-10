@@ -1,0 +1,1 @@
+Calculate Canadian sales taxes, discounts and tips offline

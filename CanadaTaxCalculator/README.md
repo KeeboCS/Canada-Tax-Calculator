@@ -1,4 +1,4 @@
-# Canada Tax Calculator
+# Can Tax Calculator
 
 An open-source Android sales-tax calculator for all 10 Canadian provinces and 3 territories. The UI follows the original iPhone calculator's dark translucent panel, large price/total, tax switches, tip and sale percentage fields, and compact action icons.
 

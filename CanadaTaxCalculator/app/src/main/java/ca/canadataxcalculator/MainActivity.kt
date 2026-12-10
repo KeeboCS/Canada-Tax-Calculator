@@ -79,7 +79,7 @@ fun CanadaTaxApp() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(8.dp))
-            Text("Canada Tax Calculator", color = Color.White, fontSize = 28.sp,
+            Text("Can Tax Calculator", color = Color.White, fontSize = 28.sp,
                 fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
             Spacer(Modifier.height(14.dp))
 
@@ -163,7 +163,7 @@ fun CanadaTaxApp() {
                     }
                     IconAction(Icons.Default.Share, "Share calculation") {
                         val lines = buildString {
-                            appendLine("Canada Tax Calculator — ${selected.name}")
+                            appendLine("Can Tax Calculator — ${selected.name}")
                             appendLine("Price: ${currency(result.originalPrice)}")
                             appendLine("Discount: -${currency(result.discount)} (${sale.coerceIn(0.0,100.0)}%)")
                             taxRows.forEach { appendLine("${it.first}: ${currency(it.second)}") }
