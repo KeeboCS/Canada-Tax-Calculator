@@ -155,8 +155,8 @@ fun CanadaTaxApp() {
             val price = priceText.replace(",", ".").toDoubleOrNull() ?: 0.0
             val tip = tipText.replace(",", ".").toDoubleOrNull() ?: 0.0
             val sale = saleText.replace(",", ".").toDoubleOrNull() ?: 0.0
-            val ink = if (pageRegion.code == "MB") Color.Black else Color.White
-            val textShadow = if (pageRegion.code == "MB") Shadow(Color.Transparent, Offset.Zero, 0f) else Shadow(Color.Black, Offset(1f, 2f), 4f)
+            val ink = Color.White
+            val textShadow = Shadow(Color.Black, Offset(1f, 2f), 4f)
             val result = calculate(price, pageRegion, gstEnabled, provincialEnabled, tip, sale)
             val currency = { v: Double -> "$" + String.format(Locale.CANADA, "%,.2f", v) }
             val taxRows = when (pageRegion.taxSystem) {
