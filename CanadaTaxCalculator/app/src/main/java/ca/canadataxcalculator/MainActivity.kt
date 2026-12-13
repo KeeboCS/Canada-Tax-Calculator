@@ -79,9 +79,9 @@ fun CanadaTaxApp() {
         listOf("BC", "AB", "SK", "MB", "ON", "QC", "NL", "NS", "NB", "PE", "YT", "NT", "NU").map { code -> regions.first { it.code == code } }
     }
     val pagerState = rememberPagerState(initialPage = 0) { geographicRegions.size }
-    var priceText by remember { mutableStateOf("") }
-    var tipText by remember { mutableStateOf("0") }
-    var saleText by remember { mutableStateOf("0") }
+    val prices = remember { mutableStateMapOf<String, String>() }
+    val tips = remember { mutableStateMapOf<String, String>() }
+    val sales = remember { mutableStateMapOf<String, String>() }
     var gstEnabled by remember { mutableStateOf(true) }
     var provincialEnabled by remember { mutableStateOf(true) }
     LaunchedEffect(pagerState.settledPage) {
@@ -108,9 +108,6 @@ fun CanadaTaxApp() {
 
     val clipboard = LocalClipboardManager.current
 
-    val price = priceText.replace(",", ".").toDoubleOrNull() ?: 0.0
-    val tip = tipText.replace(",", ".").toDoubleOrNull() ?: 0.0
-    val sale = saleText.replace(",", ".").toDoubleOrNull() ?: 0.0
     var edgePull by remember { mutableFloatStateOf(0f) }
     val maxPull = with(LocalDensity.current) { 72.dp.toPx() }
     val springOffset by animateFloatAsState(
@@ -152,6 +149,14 @@ fun CanadaTaxApp() {
         modifier = Modifier.fillMaxSize().clipToBounds().nestedScroll(edgeConnection).graphicsLayer { translationX = springOffset }
     ) { page ->
             val pageRegion = geographicRegions[page]
+            val priceText = prices[pageRegion.code] ?: ""
+            val tipText = tips[pageRegion.code] ?: "0"
+            val saleText = sales[pageRegion.code] ?: "0"
+            val price = priceText.replace(",", ".").toDoubleOrNull() ?: 0.0
+            val tip = tipText.replace(",", ".").toDoubleOrNull() ?: 0.0
+            val sale = saleText.replace(",", ".").toDoubleOrNull() ?: 0.0
+            val ink = if (pageRegion.code == "MB") Color.Black else Color.White
+            val textShadow = if (pageRegion.code == "MB") Shadow(Color.White, Offset.Zero, 2f) else Shadow(Color.Black, Offset(1f, 2f), 4f)
             val result = calculate(price, pageRegion, gstEnabled, provincialEnabled, tip, sale)
             val currency = { v: Double -> "$" + String.format(Locale.CANADA, "%,.2f", v) }
             val taxRows = when (pageRegion.taxSystem) {
@@ -177,6 +182,7 @@ fun CanadaTaxApp() {
                 else -> R.drawable.background_bc
             }
 
+            ProvideTextStyle(TextStyle(shadow = textShadow)) {
             Box(Modifier.fillMaxSize()) {
             Image(
                 painter = painterResource(id = backgroundRes),
@@ -190,66 +196,66 @@ fun CanadaTaxApp() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(8.dp))
-            Text(pageRegion.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(pageRegion.name, color = ink, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             androidx.compose.animation.AnimatedVisibility(
                 visible = swipeDirections != 3,
                 exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
             ) {
-                Text("Swipe to change province", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
+                Text("Swipe to change province", color = ink.copy(alpha = .8f), fontSize = 12.sp)
             }
 
             Spacer(Modifier.height(18.dp))
             Column(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.verticalGradient(listOf(panelTop, panelBottom)))
-                    .border(1.dp, Color.White.copy(alpha = .85f), RoundedCornerShape(22.dp))
+                    .background(Brush.verticalGradient(if (pageRegion.code == "MB") listOf(Color.White.copy(alpha = .75f), Color.White.copy(alpha = .75f)) else listOf(panelTop, panelBottom)))
+                    .border(1.dp, ink.copy(alpha = .85f), RoundedCornerShape(22.dp))
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Text("PRICE", color = Color.White.copy(alpha = .7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("PRICE", color = ink.copy(alpha = .7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
-                    value = priceText, onValueChange = { priceText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(12) },
+                    value = priceText, onValueChange = { prices[pageRegion.code] = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(12) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("0.00", color = Color.White.copy(alpha = .85f)) },
-                    textStyle = androidx.compose.ui.text.TextStyle(shadow = Shadow(Color.Black, Offset(1f, 2f), 4f), color = Color.White, fontSize = 28.sp, textAlign = TextAlign.End),
+                    placeholder = { Text("0.00", color = ink.copy(alpha = .85f)) },
+                    textStyle = androidx.compose.ui.text.TextStyle(shadow = textShadow, color = ink, fontSize = 28.sp, textAlign = TextAlign.End),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .65f),
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .25f),
-                        unfocusedContainerColor = Color.Black.copy(alpha = .25f)
+                        focusedBorderColor = ink.copy(alpha = .7f), unfocusedBorderColor = ink.copy(alpha = .65f),
+                        focusedTextColor = ink, unfocusedTextColor = ink,
+                        cursorColor = ink, focusedContainerColor = (if (pageRegion.code == "MB") Color.White else Color.Black).copy(alpha = .25f),
+                        unfocusedContainerColor = (if (pageRegion.code == "MB") Color.White else Color.Black).copy(alpha = .25f)
                     )
                 )
 
                 if (pageRegion.taxSystem == TaxSystem.HST) {
-                    TaxToggleRow("HST (${fmtRate(pageRegion.hst)}%)", currency(result.hst), gstEnabled) { gstEnabled = it }
+                    TaxToggleRow("HST (${fmtRate(pageRegion.hst)}%)", currency(result.hst), gstEnabled, ink) { gstEnabled = it }
                 } else {
-                    TaxToggleRow("GST (${fmtRate(pageRegion.gst)}%)", currency(result.gst), gstEnabled) { gstEnabled = it }
+                    TaxToggleRow("GST (${fmtRate(pageRegion.gst)}%)", currency(result.gst), gstEnabled, ink) { gstEnabled = it }
                     if (pageRegion.taxSystem == TaxSystem.GST_PST) {
-                        TaxToggleRow("${pageRegion.pstName} (${fmtRate(pageRegion.pst)}%)", currency(result.provincial), provincialEnabled) {
+                        TaxToggleRow("${pageRegion.pstName} (${fmtRate(pageRegion.pst)}%)", currency(result.provincial), provincialEnabled, ink) {
                             provincialEnabled = it
                         }
                     }
                 }
 
-                PercentageRow("Tip", tipText, { tipText = it }, currency(result.tip))
-                PercentageRow("Sale", saleText, { saleText = it }, "-${currency(result.discount)}")
-                HorizontalDivider(color = Color.White.copy(alpha = .65f))
+                PercentageRow("Tip", tipText, { tips[pageRegion.code] = it }, currency(result.tip), ink, textShadow)
+                PercentageRow("Sale", saleText, { sales[pageRegion.code] = it }, "-${currency(result.discount)}", ink, textShadow)
+                HorizontalDivider(color = ink.copy(alpha = .65f))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Total:", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light)
-                    Text(currency(result.total), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium)
+                    Text("Total:", color = ink, fontSize = 30.sp, fontWeight = FontWeight.Light)
+                    Text(currency(result.total), color = ink, fontSize = 30.sp, fontWeight = FontWeight.Medium)
                 }
                 Text("Subtotal ${currency(result.taxableSubtotal)}  •  Tax ${currency(result.totalTax)}  •  Tip ${currency(result.tip)}",
-                    color = Color.White.copy(alpha = .95f), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    color = ink.copy(alpha = .95f), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    IconAction(Icons.Default.ContentCopy, "Copy total") {
+                    IconAction(Icons.Default.ContentCopy, "Copy total", ink) {
                         clipboard.setText(androidx.compose.ui.text.AnnotatedString(
                             "${pageRegion.name} total: ${currency(result.total)}"
                         ))
                     }
-                    IconAction(Icons.Default.Share, "Share calculation") {
+                    IconAction(Icons.Default.Share, "Share calculation", ink) {
                         val lines = buildString {
  
    
@@ -265,13 +271,14 @@ fun CanadaTaxApp() {
                             type = "text/plain"; putExtra(Intent.EXTRA_TEXT, lines)
                         }, "Share calculation"))
                     }
-                    IconAction(Icons.Default.Info, "About tax rates") { showInfo = true }
+                    IconAction(Icons.Default.Info, "About tax rates", ink) { showInfo = true }
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("General taxable-purchase estimate • CAD", color = Color.White.copy(alpha = .85f), fontSize = 12.sp)
+            Text("General taxable-purchase estimate • CAD", color = ink.copy(alpha = .85f), fontSize = 12.sp)
             Spacer(Modifier.height(18.dp))
         }
+            }
             }
     }
 
@@ -286,39 +293,39 @@ fun CanadaTaxApp() {
 }
 
 @Composable
-private fun TaxToggleRow(label: String, amount: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+private fun TaxToggleRow(label: String, amount: String, checked: Boolean, ink: Color, onChecked: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Switch(checked = checked, onCheckedChange = onChecked,
             colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFFC83D35)))
-        Text(label, color = Color.White, fontSize = 18.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
-        Text(amount, color = Color.White, fontSize = 18.sp)
+        Text(label, color = ink, fontSize = 18.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
+        Text(amount, color = ink, fontSize = 18.sp)
     }
 }
 
 @Composable
-private fun PercentageRow(label: String, value: String, onValue: (String) -> Unit, amount: String) {
+private fun PercentageRow(label: String, value: String, onValue: (String) -> Unit, amount: String, ink: Color, textShadow: Shadow) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White, fontSize = 18.sp, modifier = Modifier.weight(1f))
+        Text(label, color = ink, fontSize = 18.sp, modifier = Modifier.weight(1f))
         OutlinedTextField(
             value = value, onValueChange = { onValue(it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6)) },
             modifier = Modifier.width(82.dp), singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(shadow = Shadow(Color.Black, Offset(1f, 2f), 4f), color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center),
+            textStyle = androidx.compose.ui.text.TextStyle(shadow = textShadow, color = ink, fontSize = 16.sp, textAlign = TextAlign.Center),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color.White.copy(alpha = .7f), unfocusedBorderColor = Color.White.copy(alpha = .65f),
-                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                cursorColor = Color.White, focusedContainerColor = Color.Black.copy(alpha = .25f),
-                unfocusedContainerColor = Color.Black.copy(alpha = .25f)
+                focusedBorderColor = ink.copy(alpha = .7f), unfocusedBorderColor = ink.copy(alpha = .65f),
+                focusedTextColor = ink, unfocusedTextColor = ink,
+                cursorColor = ink, focusedContainerColor = (if (ink == Color.Black) Color.White else Color.Black).copy(alpha = .25f),
+                unfocusedContainerColor = (if (ink == Color.Black) Color.White else Color.Black).copy(alpha = .25f)
             )
         )
-        Text("%", color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 5.dp))
-        Text(amount, color = Color.White, fontSize = 16.sp, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 75.dp))
+        Text("%", color = ink, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 5.dp))
+        Text(amount, color = ink, fontSize = 16.sp, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 75.dp))
     }
 }
 
 @Composable
-private fun IconAction(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
+private fun IconAction(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, ink: Color, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
-        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(29.dp))
+        Icon(icon, contentDescription = description, tint = ink, modifier = Modifier.size(29.dp))
     }
 }
