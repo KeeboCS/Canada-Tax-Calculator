@@ -156,7 +156,7 @@ fun CanadaTaxApp() {
             val tip = tipText.replace(",", ".").toDoubleOrNull() ?: 0.0
             val sale = saleText.replace(",", ".").toDoubleOrNull() ?: 0.0
             val ink = if (pageRegion.code == "MB") Color.Black else Color.White
-            val textShadow = if (pageRegion.code == "MB") Shadow(Color.White, Offset.Zero, 2f) else Shadow(Color.Black, Offset(1f, 2f), 4f)
+            val textShadow = if (pageRegion.code == "MB") Shadow(Color.Transparent, Offset.Zero, 0f) else Shadow(Color.Black, Offset(1f, 2f), 4f)
             val result = calculate(price, pageRegion, gstEnabled, provincialEnabled, tip, sale)
             val currency = { v: Double -> "$" + String.format(Locale.CANADA, "%,.2f", v) }
             val taxRows = when (pageRegion.taxSystem) {
@@ -201,30 +201,30 @@ fun CanadaTaxApp() {
                 visible = swipeDirections != 3,
                 exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
             ) {
-                Text("Swipe to change province", color = ink.copy(alpha = .8f), fontSize = 12.sp)
+                Text("Swipe to change province", color = ink, fontSize = 12.sp)
             }
 
             Spacer(Modifier.height(18.dp))
             Column(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.verticalGradient(if (pageRegion.code == "MB") listOf(Color.White.copy(alpha = .75f), Color.White.copy(alpha = .75f)) else listOf(panelTop, panelBottom)))
+                    .background(Brush.verticalGradient(if (pageRegion.code == "MB") listOf(Color.Transparent, Color.Transparent) else listOf(panelTop, panelBottom)))
                     .border(1.dp, ink.copy(alpha = .85f), RoundedCornerShape(22.dp))
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Text("PRICE", color = ink.copy(alpha = .7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("PRICE", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     value = priceText, onValueChange = { prices[pageRegion.code] = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(12) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("0.00", color = ink.copy(alpha = .85f)) },
+                    placeholder = { Text("0.00", color = ink) },
                     textStyle = androidx.compose.ui.text.TextStyle(shadow = textShadow, color = ink, fontSize = 28.sp, textAlign = TextAlign.End),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = ink.copy(alpha = .7f), unfocusedBorderColor = ink.copy(alpha = .65f),
                         focusedTextColor = ink, unfocusedTextColor = ink,
-                        cursorColor = ink, focusedContainerColor = (if (pageRegion.code == "MB") Color.White else Color.Black).copy(alpha = .25f),
-                        unfocusedContainerColor = (if (pageRegion.code == "MB") Color.White else Color.Black).copy(alpha = .25f)
+                        cursorColor = ink, focusedContainerColor = (if (pageRegion.code == "MB") Color.Transparent else Color.Black.copy(alpha = .25f)),
+                        unfocusedContainerColor = (if (pageRegion.code == "MB") Color.Transparent else Color.Black.copy(alpha = .25f))
                     )
                 )
 
@@ -241,13 +241,13 @@ fun CanadaTaxApp() {
 
                 PercentageRow("Tip", tipText, { tips[pageRegion.code] = it }, currency(result.tip), ink, textShadow)
                 PercentageRow("Sale", saleText, { sales[pageRegion.code] = it }, "-${currency(result.discount)}", ink, textShadow)
-                HorizontalDivider(color = ink.copy(alpha = .65f))
+                HorizontalDivider(color = ink)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Total:", color = ink, fontSize = 30.sp, fontWeight = FontWeight.Light)
                     Text(currency(result.total), color = ink, fontSize = 30.sp, fontWeight = FontWeight.Medium)
                 }
                 Text("Subtotal ${currency(result.taxableSubtotal)}  •  Tax ${currency(result.totalTax)}  •  Tip ${currency(result.tip)}",
-                    color = ink.copy(alpha = .95f), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    color = ink, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     IconAction(Icons.Default.ContentCopy, "Copy total", ink) {
@@ -275,7 +275,7 @@ fun CanadaTaxApp() {
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("General taxable-purchase estimate • CAD", color = ink.copy(alpha = .85f), fontSize = 12.sp)
+            Text("General taxable-purchase estimate • CAD", color = ink, fontSize = 12.sp)
             Spacer(Modifier.height(18.dp))
         }
             }
@@ -314,8 +314,8 @@ private fun PercentageRow(label: String, value: String, onValue: (String) -> Uni
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = ink.copy(alpha = .7f), unfocusedBorderColor = ink.copy(alpha = .65f),
                 focusedTextColor = ink, unfocusedTextColor = ink,
-                cursorColor = ink, focusedContainerColor = (if (ink == Color.Black) Color.White else Color.Black).copy(alpha = .25f),
-                unfocusedContainerColor = (if (ink == Color.Black) Color.White else Color.Black).copy(alpha = .25f)
+                cursorColor = ink, focusedContainerColor = (if (ink == Color.Black) Color.Transparent else Color.Black.copy(alpha = .25f)),
+                unfocusedContainerColor = (if (ink == Color.Black) Color.Transparent else Color.Black.copy(alpha = .25f))
             )
         )
         Text("%", color = ink, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 5.dp))
