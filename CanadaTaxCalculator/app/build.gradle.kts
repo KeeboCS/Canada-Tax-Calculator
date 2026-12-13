@@ -28,11 +28,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "ca.canadataxcalculator"
+        applicationId = "ca.canadataxcalculator.beta"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 1
+        versionName = "1.0-beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
